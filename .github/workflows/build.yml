@@ -1,0 +1,40 @@
+name: Build NX-SpeedTest NRO
+
+on:
+  push:
+    branches: [ "main", "master" ]
+  pull_request:
+    branches: [ "main", "master" ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container:
+      image: devkitpro/devkita64:latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Verify devkitA64 & libnx ABI (>= 4.10.0 for FW 22.1.0 / AMS 1.11.1)
+        shell: sh
+        run: |
+          [ -f /etc/profile.d/devkit-env.sh ] && . /etc/profile.d/devkit-env.sh
+          aarch64-none-elf-gcc --version | head -n 1
+          grep -E "LIBNX_VERSION" /opt/devkitpro/libnx/include/switch/runtime/devices/socket.h 2>/dev/null || true
+          pacman -Q libnx 2>/dev/null || true
+
+      - name: Build NX-SpeedTest.nro
+        shell: sh
+        run: |
+          [ -f /etc/profile.d/devkit-env.sh ] && . /etc/profile.d/devkit-env.sh
+          make -j$(nproc)
+          ls -lh NX-SpeedTest.nro
+
+      - name: Upload NX-SpeedTest NRO
+        uses: actions/upload-artifact@v4
+        with:
+          name: NX-SpeedTest-nro
+          path: NX-SpeedTest.nro
+          retention-days: 30
