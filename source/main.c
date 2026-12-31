@@ -167,7 +167,7 @@ static void save_report_to_sd(const AppConfig *cfg, const NetEnvInfo *env,
     FILE *txt = fopen(LATEST_LOG_PATH, "w");
     if (txt) {
         fprintf(txt,
-            "NX-SpeedTest v0.2.0 | %s\n"
+            "NX-SpeedTest v0.3.0 | %s\n"
             "Horizon OS: %u.%u.%u | Modo: %s | Enlace: %s\n"
             "Objetivo: %s | Streams: %d | Ventana: %.1fs\n"
             "Ping: %.2f ms avg (min %.2f / max %.2f / jitter %.2f ms)\n"
@@ -201,10 +201,14 @@ static void draw_top_bar(const AppState *app) {
 
     /* Center: RESULTADOS / AJUSTES pills */
     uint32_t res_col = (app->view == VIEW_RESULTS) ? COL_SW2_CYAN : COL_TEXT_SEC;
+    gfx_fill_round_rect(470, 22, 152, 36, 18, COL_SURFACE, 255);
+    gfx_stroke_round_rect(470, 22, 152, 36, 18, 1.2f, (app->view == VIEW_RESULTS) ? COL_SW2_CYAN : COL_BORDER_SOFT, 255);
     gfx_icon_check(492.0f, 40.0f, res_col);
     gfx_draw_text(&font_sm, 508, 31, "RESULTADOS", res_col, 255);
 
     uint32_t set_col = (app->view == VIEW_SETTINGS) ? COL_SW2_CYAN : COL_TEXT_SEC;
+    gfx_fill_round_rect(634, 22, 126, 36, 18, COL_SURFACE, 255);
+    gfx_stroke_round_rect(634, 22, 126, 36, 18, 1.2f, (app->view == VIEW_SETTINGS) ? COL_SW2_CYAN : COL_BORDER_SOFT, 255);
     gfx_icon_sliders(656.0f, 40.0f, set_col);
     gfx_draw_text(&font_sm, 674, 31, "AJUSTES", set_col, 255);
 
@@ -233,19 +237,22 @@ static void draw_top_bar(const AppState *app) {
     }
 }
 
-static void draw_start_circle(const AppState *app, const char *label) {
-    float cx = 640.0f, cy = 292.0f;
+static void draw_start_circle(const AppState *app, const char *label, bool compact) {
+    float cx = 640.0f;
+    float cy = compact ? 314.0f : 292.0f;
+    float r  = compact ? 92.0f  : 105.0f;
     float pulse = 0.5f + 0.5f * sinf((float)app->anim_time * 2.6f);
 
-    /* Subtle OLED ambient outer glow ring */
-    gfx_stroke_ring(cx, cy, 114.0f, 128.0f + pulse * 10.0f, COL_SW2_CYAN, (uint8_t)(24 + pulse * 26));
-    gfx_stroke_ring(cx, cy, 106.0f, 110.5f, COL_SW2_CYAN, 235);
-    gfx_fill_circle(cx, cy, 105.0f, COL_OLED_BLACK, 255);
+    gfx_stroke_ring(cx, cy, r + 9.0f, r + 21.0f + pulse * 8.0f, COL_SW2_CYAN, (uint8_t)(22 + pulse * 24));
+    gfx_stroke_ring(cx, cy, r + 1.0f, r + 5.5f, COL_SW2_CYAN, 240);
+    gfx_fill_circle(cx, cy, r, COL_OLED_BLACK, 255);
+    gfx_stroke_arc_grad(cx, cy, r + 1.0f, r + 5.5f, 35.0f, 95.0f, COL_SW2_CYAN, COL_SW2_CORAL, 225);
 
-    /* Thin Switch 2 coral accent arc segment on bottom-right for subtle identity */
-    gfx_stroke_arc_grad(cx, cy, 106.0f, 110.5f, 35.0f, 95.0f, COL_SW2_CYAN, COL_SW2_CORAL, 220);
-
-    gfx_draw_text_center(&font_lg, (int)cx, (int)cy - 28, label, COL_TEXT_PRI, 255);
+    if (compact) {
+        gfx_draw_text_center(&font_md, (int)cx, (int)cy - 13, label, COL_TEXT_PRI, 255);
+    } else {
+        gfx_draw_text_center(&font_lg, (int)cx, (int)cy - 28, label, COL_TEXT_PRI, 255);
+    }
 }
 
 static void draw_gauge(const AppState *app) {
@@ -330,8 +337,8 @@ static void draw_kpi_strip(const AppState *app) {
     const SpeedTestReport *r = &app->last_rep;
 
     /* Clean OLED KPI strip at y=106..168 */
-    gfx_fill_round_rect(170, 96, 940, 72, 16, COL_SURFACE, 255);
-    gfx_stroke_round_rect(170, 96, 940, 72, 16, 1.2f, COL_BORDER_SOFT, 255);
+    gfx_fill_round_rect(160, 92, 960, 76, 18, COL_SURFACE, 255);
+    gfx_stroke_round_rect(160, 92, 960, 76, 18, 1.4f, COL_BORDER, 255);
 
     char b_ping[24], b_jit[24], b_down[24], b_up[24];
     snprintf(b_ping, sizeof(b_ping), "%.1f ms", r->ping.avg_ms);
@@ -346,16 +353,16 @@ static void draw_kpi_strip(const AppState *app) {
     gfx_draw_text_center(&font_md, 500, 130, r->ping.ok ? b_jit : "--", COL_TEXT_PRI, 255);
 
     gfx_draw_text_center(&font_sm, 740, 108, "DESCARGA (Mbps)", COL_SW2_CYAN, 255);
-    gfx_draw_text_center(&font_md, 740, 130, r->down.ok ? b_down : "--", COL_TEXT_PRI, 255);
+    gfx_draw_text_center(&font_md, 740, 130, r->down.ok ? b_down : (r->down.error[0] ? r->down.error : "--"), r->down.ok ? COL_TEXT_PRI : COL_AMBER, 255);
 
     gfx_draw_text_center(&font_sm, 980, 108, "SUBIDA (Mbps)", COL_SW2_CORAL, 255);
-    gfx_draw_text_center(&font_md, 980, 130, r->up.ok ? b_up : "--", COL_TEXT_PRI, 255);
+    gfx_draw_text_center(&font_md, 980, 130, r->up.ok ? b_up : (r->up.error[0] ? r->up.error : "--"), r->up.ok ? COL_TEXT_PRI : COL_AMBER, 255);
 
     /* Subtle L2 NX-Realtek fidelity summary right below center button */
     if (r->down.l2_valid || r->up.l2_valid) {
         char l2line[160];
         snprintf(l2line, sizeof(l2line),
-                 "L2 NX-Realtek  |  Down %.1f Mbps (drops %llu, ovh %.1f%%)  ·  Up %.1f Mbps (drops %llu)  ·  mem=%s",
+                 "L2 NX-Realtek  |  Down %.1f Mbps (drops %llu, ovh %.1f%%)  |  Up %.1f Mbps (drops %llu)  |  mem=%s",
                  r->down.l2_mbps, (unsigned long long)r->down.l2_rx_drops, r->down.overhead_pct,
                  r->up.l2_mbps, (unsigned long long)r->up.l2_tx_drops,
                  nxrtlk_mem_mode_str(r->rt_after.status.memory_mode));
@@ -378,7 +385,7 @@ static void draw_bottom_dock(const AppState *app) {
     /* Right: Server target */
     bool is_lan = (app->cfg.profile == PROFILE_LOCAL_LAN);
     const char *srv_title = (app->cfg.profile == PROFILE_PING_ONLY) ? "Solo Ping / RTT"
-                          : (is_lan ? "Servidor LAN Local" : "Cloudflare Edge HTTP");
+                          : (is_lan ? "Servidor LAN Local" : "Tele2 HTTP (puerto 80)");
     char srv_sub[160];
     snprintf(srv_sub, sizeof(srv_sub), "%s:%u",
              is_lan ? app->cfg.lan_host : app->cfg.host,
@@ -491,9 +498,9 @@ static void render_frame(AppState *app) {
             draw_gauge(app);
         } else if (app->phase == PHASE_DONE && app->has_report) {
             draw_kpi_strip(app);
-            draw_start_circle(app, "REPETIR");
+            draw_start_circle(app, "REPETIR", true);
         } else {
-            draw_start_circle(app, "INICIO");
+            draw_start_circle(app, "INICIO", false);
         }
         draw_bottom_dock(app);
     }

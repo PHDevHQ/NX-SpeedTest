@@ -54,11 +54,11 @@ static void write_default_config(const AppConfig *cfg) {
 
 void config_load_defaults(AppConfig *cfg) {
     memset(cfg, 0, sizeof(*cfg));
-    strncpy(cfg->host, "speed.cloudflare.com", sizeof(cfg->host) - 1);
+    strncpy(cfg->host, "speedtest.tele2.net", sizeof(cfg->host) - 1);
     cfg->port = 80;
-    strncpy(cfg->down_path, "/__down?bytes=200000000", sizeof(cfg->down_path) - 1);
-    strncpy(cfg->up_path, "/__up", sizeof(cfg->up_path) - 1);
-    strncpy(cfg->ping_path, "/__down?bytes=0", sizeof(cfg->ping_path) - 1);
+    strncpy(cfg->down_path, "/100MB.zip", sizeof(cfg->down_path) - 1);
+    strncpy(cfg->up_path, "/upload.php", sizeof(cfg->up_path) - 1);
+    strncpy(cfg->ping_path, "/1MB.zip", sizeof(cfg->ping_path) - 1);
 
     strncpy(cfg->lan_host, "192.168.1.100", sizeof(cfg->lan_host) - 1);
     cfg->lan_port = 8088;
@@ -139,7 +139,7 @@ void config_load_file(AppConfig *cfg) {
 
 const char *config_profile_name(int profile) {
     switch (profile) {
-        case PROFILE_CLOUDFLARE_HTTP: return "Cloudflare HTTP";
+        case PROFILE_CLOUDFLARE_HTTP: return "Tele2 HTTP (80)";
         case PROFILE_LOCAL_LAN:       return "Servidor LAN";
         case PROFILE_PING_ONLY:       return "Solo Ping/RTT";
         default:                      return "?";
